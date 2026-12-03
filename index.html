@@ -37,8 +37,8 @@
     <select id="width" title="Line width">
       <option value="2">thin</option><option value="3" selected>medium</option><option value="6">thick</option>
     </select>
-    <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶</button>
-    <button id="delete" title="Delete selected (Del)">🗑</button>
+    <button id="undo" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">↶</button>
+    <button id="delete" title="Delete selected (Del)" aria-label="Delete selected"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
     <span class="sep"></span>
     <button id="fit" title="Fit (0)">Fit</button>
     <button id="one" title="Actual pixels of reference (1)">1:1</button>
@@ -53,12 +53,13 @@
     <button id="export" title="Export current view as PNG">Export PNG</button>
     <button id="save" title="Save project (markup, alignment, layout)">Save</button>
     <label class="btn" title="Load project">Load<input id="load" type="file" accept=".json,.mbv.json" hidden /></label>
-    <button id="present" title="Presentation mode (F)">⛶</button>
-    <button id="theme" title="Toggle dark / light">◐</button>
+    <span id="loadErr" class="warn small" role="alert" hidden></span>
+    <button id="present" title="Presentation mode (F)" aria-label="Presentation mode">⛶</button>
+    <button id="theme" title="Toggle dark / light" aria-label="Toggle dark or light theme">◐</button>
   </header>
 
   <dialog id="privacy">
-    <h3>🔒 Your images never leave this computer</h3>
+    <h3>Your images never leave this computer</h3>
     <p>Multiband Viewer runs entirely on your own computer, inside this browser window.</p>
     <ul>
       <li>Images are <b>never uploaded</b> to any server. There is no server: decoding, alignment, markup and export all run locally.</li>
@@ -75,15 +76,16 @@
         <h3>Navigator</h3>
         <canvas id="nav" hidden></canvas>
         <div class="navZoom" hidden>
-          <button id="navOut" title="Zoom out">−</button>
-          <input id="navZoom" type="range" min="0" max="1000" value="0" title="Zoom" />
-          <button id="navIn" title="Zoom in">+</button>
+          <button id="navOut" title="Zoom out" aria-label="Zoom out">−</button>
+          <input id="navZoom" type="range" min="0" max="1000" value="0" title="Zoom" aria-label="Zoom" />
+          <button id="navIn" title="Zoom in" aria-label="Zoom in">+</button>
         </div>
       </section>
       <section>
-        <h3>Images <span class="row" style="margin:0"><button id="alignAll" class="primary" title="Quick alignment of all images to the reference">Auto-align all</button><button id="fullAll" title="Slow, high-precision alignment for difficult bands (IR transmission, low detail)">Full</button><button id="revertAll" title="Undo the last alignment of every image">↶ Revert</button></span></h3>
+        <h3>Images</h3>
+        <div class="row" style="margin:0 0 8px"><button id="alignAll" class="primary" title="Quick alignment of all images to the reference">Auto-align all</button><button id="fullAll" title="Slow, high-precision alignment for difficult bands (IR transmission, low detail)">Precise align all</button><button id="revertAll" title="Undo the last alignment of every image">↶ Revert</button></div>
         <ul id="images"></ul>
-        <p id="dropHint" class="muted">Drop images here or click “Open images”.<br>🔒 Files are processed on this computer and never uploaded.</p>
+        <p id="dropHint" class="muted">Drop images here or click “Open images”.<br>Files are processed on this computer and never uploaded.</p>
         <div id="manualBox" hidden>
           <p class="muted" id="manualMsg"></p>
           <div class="row"><button id="manualApply">Apply</button><button id="manualCancel">Cancel</button></div>
@@ -99,7 +101,7 @@
         <h3>Local cache</h3>
         <ul id="library"></ul>
         <div class="row"><span id="libSize" class="muted"></span><button id="libClear">Clear unused</button></div>
-        <p class="small"><a href="#" id="privacyBtn">🔒 Privacy: nothing is ever uploaded</a></p>
+        <p class="small"><a href="#" id="privacyBtn">Privacy: nothing is ever uploaded</a></p>
       </section>
     </aside>
     <div id="grid"></div>

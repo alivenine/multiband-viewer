@@ -57,8 +57,8 @@ image, the first image opened is the reference. You can always change it with **
   at full resolution.
 - **Manual:** click a feature in the reference, then the same feature in the other image. Do this for 2 or
   more pairs, as far apart as possible, then click **Apply**.
-- **Full align** (per image, or **Full** next to Auto-align all): slower, for difficult bands.
-  - It always runs the quick method first. If that result is confident, Full only fine-tunes it.
+- **Precise align** (per image under **More…**, or **Precise align all** next to Auto-align all): slower, for difficult bands.
+  - It always runs the quick method first. If that result is confident, Precise only fine-tunes it.
   - Otherwise it searches rotation ±8°, scale ±15% and shift, then matches image content with
     mutual information, a method that works even when the bands look completely different.
   - This fixed IR transmission (`P1 IRT`), where Auto settled on a wrong 5.7° rotation.

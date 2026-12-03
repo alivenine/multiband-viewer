@@ -447,7 +447,6 @@ function drawOverlay(p) {
     ctx.fillStyle = getComputedStyle(document.body).color; ctx.globalAlpha = 0.4;
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(images.length ? 'Choose an image for this panel' : 'Open or drop multiband images', p.w / 2, p.h / 2);
-    if (!images.length) ctx.fillText('🔒 Processed on this computer — nothing is uploaded', p.w / 2, p.h / 2 + 24);
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
     return;
   }
@@ -863,11 +862,11 @@ function renderList() {
       : img.status !== 'ready' && !img.slot ? 'Waiting to import…'
       : img.status !== 'ready' ? `Preparing… ${Math.round(img.progress * 100)}%<div class="bar"><i style="width:${img.progress * 100}%"></i></div>`
         : img.id === refId ? 'Reference'
-          : img.aligning ? (img.aligning === 'quick' ? 'Aligning…' : img.aligning === 'waiting' ? 'Waiting for other bands…' : `${img.aligning === 'full' ? 'Full aligning' : 'Aligning ' + esc(img.aligning)}… ${Math.round((img.alignProgress || 0) * 100)}%`)
-            : img.alignFailed ? '<span class="warn">Align failed — kept previous. Try Full or Manual</span>'
+          : img.aligning ? (img.aligning === 'quick' ? 'Aligning…' : img.aligning === 'waiting' ? 'Waiting for other bands…' : `${img.aligning === 'full' ? 'Precise aligning' : 'Aligning ' + esc(img.aligning)}… ${Math.round((img.alignProgress || 0) * 100)}%`)
+            : img.alignFailed ? '<span class="warn">Align failed — kept previous. Try Precise or Manual</span>'
               : img.err != null ? `<span title="Checked by matching many small patches across the painting. Typical patch disagreement: ${img.err.toFixed(1)} px at full resolution.">Aligned${img.via ? ` via ${esc(img.via)}` : ''} · verified ✓</span>${img.err > 6 ? ' <span class="warn">loose — check with Compare</span>' : ''}`
-              : img.full ? '<span class="warn">Full aligned, not verified — check with Compare</span>'
-              : img.score != null ? `<span class="warn">Aligned, not verified (match ${(img.score * 100).toFixed(0)}%) — try Full or Manual</span>`
+              : img.full ? '<span class="warn">Precise-aligned, not verified — check with Compare</span>'
+              : img.score != null ? `<span class="warn">Aligned, not verified (match ${(img.score * 100).toFixed(0)}%) — try Precise or Manual</span>`
                 : img.aligned ? 'Aligned (manual)' : 'Not aligned';
     return `<li data-id="${img.id}" class="${img.id === refId ? 'ref' : ''} ${img.id === activeId ? 'active' : ''}">
       <div class="name">${esc(img.name)}</div>
@@ -879,8 +878,11 @@ function renderList() {
         <span>Invert</span><input type="checkbox" ${img.adj.inv ? 'checked' : ''} data-k="inv">
       </div>
       <div class="acts">
-        ${img.id !== refId ? `<button data-a="ref">Set reference</button><button data-a="auto">Auto-align</button><button data-a="full" title="Slower, robust: for low-detail or very different bands">Full align</button><button data-a="manual">Manual align</button><button data-a="undo" ${img.alignHist?.length ? '' : 'disabled'} title="Restore the previous alignment">↶ Undo align</button>` : ''}
-        <button data-a="resetadj">Reset tone</button><button data-a="close">Close</button>
+        ${img.id !== refId ? '<button data-a="auto">Auto-align</button>' : ''}<button data-a="close">Close</button>
+        <details class="more"${img.moreOpen ? ' open' : ''}><summary title="More actions" aria-label="More actions">More…</summary><div class="acts">
+          ${img.id !== refId ? `<button data-a="ref">Set reference</button><button data-a="full" title="Slower, robust: for low-detail or very different bands">Precise align</button><button data-a="manual">Manual align</button><button data-a="undo" ${img.alignHist?.length ? '' : 'disabled'} title="Restore the previous alignment">↶ Undo align</button>` : ''}
+          <button data-a="resetadj">Reset tone</button>
+        </div></details>
       </div>` : '<div class="acts"><button data-a="close">Cancel</button></div>'}
     </li>`;
   }).join('') + missing;
@@ -892,6 +894,9 @@ $('#images').addEventListener('input', (e) => {
   img.adj[k] = k === 'inv' ? e.target.checked : +e.target.value;
   panels.forEach(applyFilter);
 });
+$('#images').addEventListener('toggle', (e) => { // keep "More…" open across re-renders
+  const img = byId(+e.target.closest('li')?.dataset.id); if (img) img.moreOpen = e.target.open;
+}, true);
 $('#images').addEventListener('click', (e) => {
   const a = e.target.dataset.a; if (!a) return;
   const img = byId(+e.target.closest('li').dataset.id);
@@ -1133,7 +1138,8 @@ async function loadProject(file) {
 $('#save').onclick = saveProject;
 $('#load').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = '';
-  if (f) loadProject(f).catch((err) => alert(err.message));
+  const msg = $('#loadErr'); msg.hidden = true;
+  if (f) loadProject(f).catch((err) => { msg.textContent = `Couldn't load ${f.name}: ${err instanceof SyntaxError ? 'it isn’t a project file saved by this app.' : err.message}`; msg.hidden = false; });
 };
 
 $('#export').onclick = () => {
