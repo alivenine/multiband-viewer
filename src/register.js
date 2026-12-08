@@ -20,9 +20,28 @@ self.onmessage = (e) => {
 
 function setup(ref, tgt) {
   const R = pyramid(gray(ref), 64), F = pyramid(gray(tgt), 64, R.length);
-  const n = R.length, r0 = R[n - 1], f0 = F[n - 1];
-  const k = (f0.w / r0.w + f0.h / r0.h) / 2;
-  return { R, F, n, p0: [k, 0, f0.w / 2 - k * r0.w / 2, f0.h / 2 - k * r0.h / 2] };
+  const n = R.length;
+  return { R, F, n, p0: bestTurn(R[n - 1], F[n - 1]) };
+}
+
+// Start warp for a quarter turn q (0..3 x 90°): ref centre -> target centre, sizes matched.
+function turnStart(r0, f0, q) {
+  const odd = q % 2, k = odd ? (f0.h / r0.w + f0.w / r0.h) / 2 : (f0.w / r0.w + f0.h / r0.h) / 2;
+  const a = k * [1, 0, -1, 0][q], b = k * [0, 1, 0, -1][q];
+  const cx = r0.w / 2, cy = r0.h / 2;
+  return [a, b, f0.w / 2 - (a * cx - b * cy), f0.h / 2 - (b * cx + a * cy)];
+}
+// Bands shot in portrait vs landscape, or upside down: score each quarter turn with a cheap
+// single-scale search on gradient images and start from the best one.
+function bestTurn(r0, f0) {
+  const fr = feat(r0), ff = feat(f0);
+  let best = null;
+  for (let q = 0; q < 4; q++) {
+    const c = coarseSearch(fr, ff, turnStart(r0, f0, q), 1, 1, 1, 1)[0];
+    const p = c?.p || turnStart(r0, f0, q), score = c?.c ?? -2;
+    if (!best || score > best.score + 0.02 * (q > 0)) best = { p, score }; // small bias to "not turned"
+  }
+  return best.p;
 }
 
 // p at pyramid level `lvl` -> matrix target full-res -> ref full-res

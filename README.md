@@ -57,6 +57,9 @@ image, the first image opened is the reference. You can always change it with **
   at full resolution.
 - **Manual:** click a feature in the reference, then the same feature in the other image. Do this for 2 or
   more pairs, as far apart as possible, then click **Apply**.
+- **Orientation:** bands shot in portrait, landscape or upside down are turned automatically: alignment
+  tests all four quarter turns and keeps the best match. The status shows the turn (for example "turned 90° left").
+  **More… → Rotate 90°** turns a band by hand if needed.
 - **Precise align** (per image under **More…**, or **Precise align all** next to Auto-align all): slower, for difficult bands.
   - It always runs the quick method first. If that result is confident, Precise only fine-tunes it.
   - Otherwise it searches rotation ±8°, scale ±15% and shift, then matches image content with
@@ -81,12 +84,15 @@ image, the first image opened is the reference. You can always change it with **
   with a known warp. Set `EVAL=x,y,w,h` (overview px) to measure only on the painting.
 
 ## Using it
-- Open images: use the button, or drag and drop. Pick a layout from the toolbar. Each panel has a
-  dropdown to choose its image.
+- Open images: use the button, or drag and drop files or a whole folder. If a band is saved in
+  several formats (for example `IR.tif` and `IR.jpg`), only one opens: TIFF, then PNG, WebP, JPEG.
+- **Auto layout** picks the grid that shows every image largest (4 bands give 2 × 2). Or pick a
+  layout from the toolbar. Each panel has a dropdown to choose its image.
+- Press **?** for the quick guide. It also shows on the first page.
 - The **Navigator** at the top of the sidebar shows the whole reference image. Click or drag on it to move, scroll on it or use the slider / ± to zoom.
 - Scroll or pinch to zoom. Drag to pan. Right-drag or hold Space to pan in any tool.
 - A cyan crosshair in the other panels shows where your cursor is.
-- **RGB** button (or `I`): shows `R G B` under the cursor for every panel, at the same spot on the painting. These are the
+- **View → Show RGB values** (or `I`): shows `R G B` under the cursor for every panel, at the same spot on the painting. These are the
   8-bit display values. They are usually within ±1 of the file, and off by up to ±5 on very fine texture (tiles are stored as
   high-quality JPEG). For 16-bit files, they are the values after the auto-stretch, not the raw 16-bit numbers.
 - Tools: `V` select/pan, `N` numbered point, `T` text, `A` arrow, `R` box, `E` circle, `P` pen.
@@ -94,8 +100,10 @@ image, the first image opened is the reference. You can always change it with **
 - `C` cycles Compare (swipe / flicker / difference with the reference).
 - `Del` deletes, `Ctrl/⌘+Z` undoes, `0` fits, `1` shows 1:1, `F` starts presentation mode, `Ctrl/⌘+S` saves the project.
 - Notes for numbered points go in the sidebar. To print them next to the points, tick **show on image**.
-- **Export PNG** saves the current layout with markup. **Save** writes a `.mbv.json` project file
-  (alignment, markup, layout). If the images are still cached, **Load** reopens them straight away.
+- **File → Export PNG** saves the current layout with markup. **File → Save project** writes a `.mbv.json`
+  project file (alignment, markup, layout). If the images are still cached, **File → Open project** reopens them
+  straight away.
+- **View** holds RGB values, presentation mode, appearance (System, Light or Dark) and the quick guide.
   Otherwise it asks you to open them again.
 - Click a panel with **Select** and the sidebar scrolls to that image's card, outlined in blue, so you can adjust it straight away.
 - **Close all** (below the image list) closes every image. They stay in the local cache, so reopening is instant.

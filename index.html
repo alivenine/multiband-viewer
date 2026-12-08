@@ -8,15 +8,15 @@
 </head>
 <body>
   <header id="toolbar">
-    <label class="btn primary" title="Open images (JPEG, TIFF 8/16-bit, PNG)">
+    <label class="btn primary" title="Open images (TIFF 8/16-bit, JPEG, PNG, WebP). You can also drop files or a folder.">
       Open images<input id="file" type="file" multiple accept=".tif,.tiff,.jpg,.jpeg,.png,.webp,image/*" hidden />
     </label>
-    <select id="layout" title="Layout">
+    <select id="layout" title="Layout" aria-label="Layout">
       <option value="auto">Auto layout</option>
       <option value="1x1">1 × 1</option>
-      <option value="2x1">2 side by side</option>
-      <option value="1x2">2 stacked</option>
-      <option value="3x1">3 in a row</option>
+      <option value="2x1">2 × 1</option>
+      <option value="1x2">1 × 2</option>
+      <option value="3x1">3 × 1</option>
       <option value="2x2">2 × 2</option>
       <option value="3x2">3 × 2</option>
       <option value="2x3">2 × 3</option>
@@ -25,16 +25,16 @@
     </select>
     <span class="sep"></span>
     <div id="tools" class="group" role="toolbar">
-      <button data-tool="pan" class="on" title="Select / pan (V)">✥ Select</button>
-      <button data-tool="marker" title="Numbered point (N)">① Point</button>
-      <button data-tool="text" title="Text note (T)">T Text</button>
-      <button data-tool="arrow" title="Arrow (A)">↗ Arrow</button>
-      <button data-tool="rect" title="Rectangle (R)">▭ Box</button>
-      <button data-tool="ellipse" title="Ellipse (E)">◯ Circle</button>
-      <button data-tool="pen" title="Freehand (P)">✎ Pen</button>
+      <button data-tool="pan" class="on" title="Select / pan (V)" aria-label="Select">✥<span class="lbl"> Select</span></button>
+      <button data-tool="marker" title="Numbered point (N)" aria-label="Point">①<span class="lbl"> Point</span></button>
+      <button data-tool="text" title="Text note (T)" aria-label="Text">T<span class="lbl"> Text</span></button>
+      <button data-tool="arrow" title="Arrow (A)" aria-label="Arrow">↗<span class="lbl"> Arrow</span></button>
+      <button data-tool="rect" title="Rectangle (R)" aria-label="Box">▭<span class="lbl"> Box</span></button>
+      <button data-tool="ellipse" title="Ellipse (E)" aria-label="Circle">◯<span class="lbl"> Circle</span></button>
+      <button data-tool="pen" title="Freehand (P)" aria-label="Pen">✎<span class="lbl"> Pen</span></button>
     </div>
-    <input id="color" type="color" value="#ff3b30" title="Markup color" />
-    <select id="width" title="Line width">
+    <input id="color" type="color" value="#ff3b30" title="Markup color" aria-label="Markup color" />
+    <select id="width" title="Line width" aria-label="Line width">
       <option value="2">thin</option><option value="3" selected>medium</option><option value="6">thick</option>
     </select>
     <button id="undo" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">↶</button>
@@ -44,18 +44,33 @@
     <button id="one" title="Actual pixels of reference (1)">1:1</button>
     <span id="zoomlbl" class="muted"></span>
     <span class="sep"></span>
-    <button id="rgbBtn" title="Show RGB values under the cursor in every panel (I)">RGB</button>
-    <select id="compare" autocomplete="off" title="Check alignment: overlay the reference on every panel (C cycles)">
-      <option value="">Compare: off</option><option value="swipe">Swipe with ref</option>
-      <option value="flicker">Flicker with ref</option><option value="diff">Difference to ref</option>
+    <select id="compare" autocomplete="off" title="Check alignment: overlay the reference on every panel (C cycles)" aria-label="Compare with reference">
+      <option value="">Compare: off</option><option value="swipe">Compare: swipe</option>
+      <option value="flicker">Compare: flicker</option><option value="diff">Compare: difference</option>
     </select>
     <span class="grow"></span>
-    <button id="export" title="Export current view as PNG">Export PNG</button>
-    <button id="save" title="Save project (markup, alignment, layout)">Save</button>
-    <label class="btn" title="Load project">Load<input id="load" type="file" accept=".json,.mbv.json" hidden /></label>
     <span id="loadErr" class="warn small" role="alert" hidden></span>
-    <button id="present" title="Presentation mode (F)" aria-label="Presentation mode">⛶</button>
-    <button id="theme" title="Toggle dark / light" aria-label="Toggle dark or light theme">◐</button>
+    <details class="menu" id="fileMenu">
+      <summary title="Export, save and open projects">File ▾</summary>
+      <div class="pop" role="menu">
+        <button id="export" role="menuitem">Export PNG…</button>
+        <button id="save" role="menuitem">Save project… <kbd>⌘S</kbd></button>
+        <label class="btn" role="menuitem">Open project…<input id="load" type="file" accept=".json,.mbv.json" hidden /></label>
+      </div>
+    </details>
+    <details class="menu" id="viewMenu">
+      <summary title="Display options and help">View ▾</summary>
+      <div class="pop" role="menu">
+        <button id="rgbBtn" role="menuitemcheckbox" aria-checked="false"><span><span class="chk" aria-hidden="true">✓</span> Show RGB values</span><kbd>I</kbd></button>
+        <button id="present" role="menuitem">Presentation mode <kbd>F</kbd></button>
+        <div class="themeRow" role="group" aria-label="Appearance">
+          <span class="muted">Appearance</span>
+          <span class="seg"><button data-theme-set="system">System</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></span>
+        </div>
+        <hr>
+        <button id="help" role="menuitem">Quick guide <kbd>?</kbd></button>
+      </div>
+    </details>
   </header>
 
   <dialog id="privacy">
@@ -84,8 +99,9 @@
       <section>
         <h3>Images</h3>
         <div class="row" style="margin:0 0 8px"><button id="alignAll" class="primary" title="Quick alignment of all images to the reference">Auto-align all</button><button id="fullAll" title="Slow, high-precision alignment for difficult bands (IR transmission, low detail)">Precise align all</button><button id="revertAll" title="Undo the last alignment of every image">↶ Revert</button></div>
+        <p id="notice" class="small muted" role="status" hidden></p>
         <ul id="images"></ul>
-        <p id="dropHint" class="muted">Drop images here or click “Open images”.<br>Files are processed on this computer and never uploaded.</p>
+        <p id="dropHint" class="muted">Drop images or a folder anywhere, or click Open images.</p>
         <div id="manualBox" hidden>
           <p class="muted" id="manualMsg"></p>
           <div class="row"><button id="manualApply">Apply</button><button id="manualCancel">Cancel</button></div>
@@ -104,7 +120,28 @@
         <p class="small"><a href="#" id="privacyBtn">Privacy: nothing is ever uploaded</a></p>
       </section>
     </aside>
-    <div id="grid"></div>
+    <div id="grid">
+      <section id="guide" aria-labelledby="guideTitle">
+        <div class="card">
+          <button id="guideClose" class="close" title="Close guide (Esc)" aria-label="Close guide">✕</button>
+          <h2 id="guideTitle">Compare multiband images in 4 steps</h2>
+          <ol>
+            <li><b>Open</b>
+              <p>Drag image files or a whole folder onto this window, or click <b>Open images</b>.
+              The visible-light image becomes the reference. A band saved in several formats opens once, preferring TIFF.</p></li>
+            <li><b>Align</b>
+              <p>Click <b>Auto-align all</b>. If a band says “not verified”, try <b>Precise align all</b>,
+              or <b>More… → Manual align</b> on that image. Portrait, landscape and upside-down bands are turned automatically. Check with <b>Compare</b> (C).</p></li>
+            <li><b>Mark up</b>
+              <p>Pick Point, Text, Arrow, Box, Circle or Pen, then click or drag on any image. Markup shows on every band.
+              Add notes to numbered points under <b>Points &amp; notes</b>.</p></li>
+            <li><b>Export and save</b>
+              <p>Open the <b>File</b> menu. <b>Export PNG</b> saves the current view with markup. <b>Save project</b> keeps alignment and markup; <b>Open project</b> reopens it.</p></li>
+          </ol>
+          <p class="muted small">Images stay on this computer. Press ? to open this guide again.</p>
+        </div>
+      </section>
+    </div>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>

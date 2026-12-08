@@ -37,6 +37,24 @@ const byId = (id) => images.find((i) => i.id === id);
 const refImg = () => byId(refId);
 
 // Default placement: fit target over reference, centered (before/without registration).
+// Quarter turns (0..3) in a matrix, and the fit scale for a band turned by 90°.
+const turnOf = (m) => ((Math.round(Math.atan2(m[1], m[0]) / (Math.PI / 2)) % 4) + 4) % 4;
+function fitTurned(img) {
+  const r = refImg(), k = (r.meta.width / img.meta.height + r.meta.height / img.meta.width) / 2;
+  return [k, 0, 0, k, 0, 0];
+}
+// Portrait band next to a landscape reference (or the other way round).
+const flipped = (img) => { const r = refImg(); return !!(r?.meta && img.meta && r !== img &&
+  (r.meta.width > r.meta.height) !== (img.meta.width > img.meta.height) && r.meta.width !== r.meta.height && img.meta.width !== img.meta.height); };
+// Turn a band a quarter turn clockwise about its centre, as it is shown now (manual fallback).
+function rotateBand(img) {
+  pushAlign(img);
+  const c = apply(img.matrix, [img.meta.width / 2, img.meta.height / 2]);
+  img.matrix = mul([0, 1, -1, 0, c[0] + c[1], c[1] - c[0]], img.matrix);
+  img.aligned = false; img.err = null; img.score = null; img.via = null; img.alignFailed = false;
+  dirtyImg = dirtyOv = true; renderList();
+}
+
 function fitMatrix(img) {
   const r = refImg();
   if (!r || r === img || !r.meta || !img.meta) return ID.slice();
@@ -62,10 +80,32 @@ function isVisibleName(name) {
   return VIS.test(s) && !NOT_VIS.test(s);
 }
 
-function openFiles(files) {
-  files = [...files].sort((a, b) => isVisibleName(b.name) - isVisibleName(a.name));
+// Same band exported in several formats (e.g. IR.tif + IR.jpg): open only the best one.
+const FORMAT_RANK = { tif: 4, tiff: 4, png: 3, webp: 2, jpg: 1, jpeg: 1 };
+const extOf = (n) => (n.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+const stemOf = (n) => n.replace(/\.[a-z0-9]+$/i, '').toLowerCase();
+function pickFormats(files) {
+  const best = new Map(), skipped = [];
+  const openStems = new Set(images.map((i) => stemOf(i.name)));
   for (const f of files) {
-    if (!/\.(tiff?|jpe?g|png|webp)$/i.test(f.name) && !f.type.startsWith('image/')) continue;
+    const st = stemOf(f.name);
+    if (openStems.has(st)) { skipped.push(f.name); continue; }
+    const cur = best.get(st);
+    if (!cur) best.set(st, f);
+    else if ((FORMAT_RANK[extOf(f.name)] || 0) > (FORMAT_RANK[extOf(cur.name)] || 0)) { skipped.push(cur.name); best.set(st, f); }
+    else skipped.push(f.name);
+  }
+  return { files: [...best.values()], skipped };
+}
+function notice(msg) { const el = $('#notice'); el.textContent = msg; el.hidden = !msg; }
+
+function openFiles(files) {
+  files = [...files].filter((f) => /\.(tiff?|jpe?g|png|webp)$/i.test(f.name) || f.type.startsWith('image/'));
+  const picked = pickFormats(files);
+  const sk = picked.skipped;
+  notice(sk.length ? `Skipped ${sk.length} duplicate${sk.length > 1 ? 's' : ''} (same band in another format, or already open): ${sk.slice(0, 3).join(', ')}${sk.length > 3 ? ` and ${sk.length - 3} more` : ''}` : '');
+  files = picked.files.sort((a, b) => isVisibleName(b.name) - isVisibleName(a.name));
+  for (const f of files) {
     const key = keyOf(f);
     const slot = pendingProject.entries.find((e) => e.key === key);
     if (images.some((i) => i.key === key)) continue;
@@ -91,6 +131,7 @@ function addImage({ key, file, name, saved }) {
     panels.forEach((p, i) => { p.imgId = images[i]?.id ?? null; }); // visible -> panel 1, others shift right
   } else images.push(img);
   if (refId == null) refId = img.id;
+  guideOpen = null;
   img.worker.onmessage = (e) => onWorker(img, e.data);
   startImport(img, { type: 'open', file, key });
   syncPanels(); renderList();
@@ -124,6 +165,7 @@ function onWorker(img, m) {
       images.forEach((i) => { if (i !== img) { i.aligned = false; i.score = null; i.alignFailed = false; i.err = null; i.via = null; } });
     }
     if (img.id === refId && !view.s) fit();
+    if (layout === 'auto') syncPanels(); // real aspect ratio is known now
     renderList(); renderLibrary(); dirtyImg = true;
     return; // no auto-alignment on open: user clicks "Auto-align all" 
   }
@@ -188,11 +230,13 @@ function undoAlign(img) {
   Object.assign(img, h); dirtyImg = dirtyOv = true; renderList();
 }
 
-// Reject results far from the default fit: >10° rotation, scale off by >30%, or center moved >25%.
+// Reject results far from the default fit: >10° off a quarter turn, scale off by >30%, or center moved >25%.
+// Quarter turns (portrait vs landscape, upside down) are fine: alignment tests all four.
 function plausible(img, m) {
   if (!m?.every(Number.isFinite)) return false;
   const fit = fitMatrix(img), r = refImg();
-  const ratio = scaleOf(m) / scaleOf(fit), rot = Math.abs(Math.atan2(m[1], m[0])) * 180 / Math.PI;
+  const deg = Math.atan2(m[1], m[0]) * 180 / Math.PI, rot = Math.abs(deg - 90 * Math.round(deg / 90));
+  const ratio = scaleOf(m) / (turnOf(m) % 2 ? scaleOf(fitTurned(img)) : scaleOf(fit));
   const c = [img.meta.width / 2, img.meta.height / 2], a = apply(m, c), b = apply(fit, c);
   return ratio > 0.7 && ratio < 1.4 && rot < 10 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.25 * Math.max(r.meta.width, r.meta.height);
 }
@@ -288,11 +332,24 @@ function setReference(img) {
 // ---------------- layout / panels ----------------
 function gridDims() {
   if (layout !== 'auto') return layout.split('x').map(Number);
-  const n = Math.max(1, images.length);
-  const g = $('#grid'), wide = g.clientWidth >= g.clientHeight;
-  const cols = wide ? Math.ceil(Math.sqrt(n * 1.5)) : Math.ceil(Math.sqrt(n / 1.5));
-  const c = Math.min(n, Math.max(1, cols));
-  return [c, Math.ceil(n / c)];
+  return autoDims(Math.max(1, images.length), $('#grid').clientWidth, $('#grid').clientHeight, refAspect());
+}
+// Image width / height of the reference (or the first loaded image); 4:3 until one is known.
+function refAspect() {
+  const m = (refImg() || images.find((i) => i.meta))?.meta;
+  return m?.width && m?.height ? m.width / m.height : 4 / 3;
+}
+// Pick the columns × rows that show every image as large as possible in a W × H grid.
+// (The old rule took columns from sqrt(n × 1.5), which gave 3 × 2 with two empty panels for 4 images.)
+function autoDims(n, W, H, aspect) {
+  let best = [n, 1], bestS = -1;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c);
+    if (c > 1 && (c - 1) * r >= n) continue; // a column would be empty
+    const s = Math.min(W / c / aspect, H / r); // displayed image height in each panel
+    if (s > bestS * 1.001) { best = [c, r]; bestS = s; } // ties go to fewer columns
+  }
+  return best;
 }
 
 function syncPanels() {
@@ -656,7 +713,7 @@ $('#navIn').onclick = () => { const p = panels[0]; if (p) zoomAt(p, p.w / 2, p.h
 let rgbOn = false;
 function toggleRgb() {
   rgbOn = !rgbOn;
-  $('#rgbBtn').classList.toggle('on', rgbOn);
+  $('#rgbBtn').setAttribute('aria-checked', rgbOn);
   panels.forEach((p) => { p.rgbEl.hidden = !rgbOn; p.rgbEl.textContent = 'R — G — B —'; });
 }
 function queryPixel(img, x, y) {
@@ -847,7 +904,15 @@ function renderListThrottled() {
   dirtyOv = true;
 }
 
+// Quick guide: shown automatically while nothing is open; ? or the toolbar button toggles it.
+let guideOpen = null; // null = automatic
+function renderGuide() { $('#guide').hidden = !(guideOpen ?? images.length === 0); }
+function toggleGuide(open = $('#guide').hidden) { guideOpen = open; renderGuide(); }
+$('#help').onclick = () => toggleGuide();
+$('#guideClose').onclick = () => toggleGuide(false);
+
 function renderList() {
+  renderGuide();
   $('#dropHint').hidden = images.length > 0;
   $('#closeAllRow').hidden = images.length === 0;
   const ab = $('#alignAll');
@@ -864,10 +929,10 @@ function renderList() {
         : img.id === refId ? 'Reference'
           : img.aligning ? (img.aligning === 'quick' ? 'Aligning…' : img.aligning === 'waiting' ? 'Waiting for other bands…' : `${img.aligning === 'full' ? 'Precise aligning' : 'Aligning ' + esc(img.aligning)}… ${Math.round((img.alignProgress || 0) * 100)}%`)
             : img.alignFailed ? '<span class="warn">Align failed — kept previous. Try Precise or Manual</span>'
-              : img.err != null ? `<span title="Checked by matching many small patches across the painting. Typical patch disagreement: ${img.err.toFixed(1)} px at full resolution.">Aligned${img.via ? ` via ${esc(img.via)}` : ''} · verified ✓</span>${img.err > 6 ? ' <span class="warn">loose — check with Compare</span>' : ''}`
+              : img.err != null ? `<span title="Checked by matching many small patches across the painting. Typical patch disagreement: ${img.err.toFixed(1)} px at full resolution.">Aligned${img.via ? ` via ${esc(img.via)}` : ''}${turnOf(img.matrix) ? ` · turned ${['', '90° right', '180°', '90° left'][turnOf(img.matrix)]}` : ''} · verified ✓</span>${img.err > 6 ? ' <span class="warn">loose — check with Compare</span>' : ''}`
               : img.full ? '<span class="warn">Precise-aligned, not verified — check with Compare</span>'
               : img.score != null ? `<span class="warn">Aligned, not verified (match ${(img.score * 100).toFixed(0)}%) — try Precise or Manual</span>`
-                : img.aligned ? 'Aligned (manual)' : 'Not aligned';
+                : img.aligned ? 'Aligned (manual)' : flipped(img) && !turnOf(img.matrix) ? 'Not aligned · different orientation, Auto-align will turn it' : 'Not aligned';
     return `<li data-id="${img.id}" class="${img.id === refId ? 'ref' : ''} ${img.id === activeId ? 'active' : ''}">
       <div class="name">${esc(img.name)}</div>
       <div class="meta">${m ? `${m.width} × ${m.height}px · ${m.bits}-bit` : ''}</div>
@@ -880,7 +945,7 @@ function renderList() {
       <div class="acts">
         ${img.id !== refId ? '<button data-a="auto">Auto-align</button>' : ''}<button data-a="close">Close</button>
         <details class="more"${img.moreOpen ? ' open' : ''}><summary title="More actions" aria-label="More actions">More…</summary><div class="acts">
-          ${img.id !== refId ? `<button data-a="ref">Set reference</button><button data-a="full" title="Slower, robust: for low-detail or very different bands">Precise align</button><button data-a="manual">Manual align</button><button data-a="undo" ${img.alignHist?.length ? '' : 'disabled'} title="Restore the previous alignment">↶ Undo align</button>` : ''}
+          ${img.id !== refId ? `<button data-a="ref">Set reference</button><button data-a="full" title="Slower, robust: for low-detail or very different bands">Precise align</button><button data-a="manual">Manual align</button><button data-a="rot" title="Turn this band 90° clockwise. Auto-align also finds the turn by itself.">Rotate 90°</button><button data-a="undo" ${img.alignHist?.length ? '' : 'disabled'} title="Restore the previous alignment">↶ Undo align</button>` : ''}
           <button data-a="resetadj">Reset tone</button>
         </div></details>
       </div>` : '<div class="acts"><button data-a="close">Cancel</button></div>'}
@@ -905,6 +970,7 @@ $('#images').addEventListener('click', (e) => {
   if (a === 'full') autoAlign(img, true);
   if (a === 'undo') undoAlign(img);
   if (a === 'manual') startManual(img);
+  if (a === 'rot') rotateBand(img);
   if (a === 'resetadj') { img.adj = { b: 100, c: 100, inv: false }; panels.forEach(applyFilter); renderList(); }
   if (a === 'close') closeImage(img);
 });
@@ -1023,14 +1089,30 @@ $('#width').onchange = (e) => { if (selected?.width) { selected.width = +e.targe
 $('#present').onclick = present;
 if (window.__TAURI_INTERNALS__) document.querySelectorAll('.webOnly').forEach((e) => e.remove());
 $('#privacyBtn').onclick = (e) => { e.preventDefault(); $('#privacy').showModal(); };
-$('#theme').onclick = () => {
-  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const next = cur === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('mbv-theme', next); } catch { /* private mode */ }
+// Appearance: System (default, follows the OS) / Light / Dark, remembered per device.
+function setTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else { t = 'system'; delete document.documentElement.dataset.theme; }
+  document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeSet === t));
+  try { localStorage.setItem('mbv-theme', t); } catch { /* private mode */ }
   dirtyOv = true;
-};
-try { const t = localStorage.getItem('mbv-theme'); if (t) document.documentElement.dataset.theme = t; } catch { /* ignore */ }
+}
+document.querySelectorAll('[data-theme-set]').forEach((b) => { b.onclick = () => setTheme(b.dataset.themeSet); });
+let savedTheme = null;
+try { savedTheme = localStorage.getItem('mbv-theme'); } catch { /* ignore */ }
+setTheme(savedTheme);
+
+// Toolbar menus (File, View): one open at a time; close on outside click, Escape or after a command.
+const menus = [...document.querySelectorAll('details.menu')];
+menus.forEach((m) => m.addEventListener('toggle', () => { if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; }); }));
+document.addEventListener('click', (e) => {
+  for (const m of menus) if (m.open && (!m.contains(e.target) || e.target.closest('.pop [role^=menuitem]'))) m.open = false;
+});
+document.addEventListener('keydown', (e) => {
+  const m = menus.find((x) => x.open);
+  if (e.key === 'Escape' && m) { m.open = false; m.querySelector('summary').focus(); e.stopPropagation(); }
+}, true);
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll('kbd').forEach((k) => { k.textContent = k.textContent.replace('⌘', 'Ctrl+'); });
 
 function present() {
   const on = document.body.classList.toggle('present');
@@ -1059,7 +1141,8 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === ' ') { spaceDown = true; e.preventDefault(); }
   else if (k === 'delete' || k === 'backspace') delSelected();
-  else if (k === 'escape') { selected = null; if (manual) $('#manualCancel').click(); if (document.body.classList.contains('present')) present(); dirtyOv = true; }
+  else if (e.key === '?') toggleGuide();
+  else if (k === 'escape') { if (!$('#guide').hidden) toggleGuide(false); selected = null; if (manual) $('#manualCancel').click(); if (document.body.classList.contains('present')) present(); dirtyOv = true; }
   else if (k === '+' || k === '=') zoomAt(p, p.w / 2, p.h / 2, 1.4);
   else if (k === '-') zoomAt(p, p.w / 2, p.h / 2, 1 / 1.4);
   else if (k === '0') fit();
@@ -1084,8 +1167,22 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   document.querySelectorAll('.panel.drop').forEach((x) => x.classList.remove('drop'));
-  if (e.dataTransfer?.files?.length) openFiles(e.dataTransfer.files);
+  const entries = [...(e.dataTransfer?.items || [])].map((it) => it.webkitGetAsEntry?.()).filter(Boolean);
+  if (entries.some((en) => en.isDirectory)) filesFromEntries(entries).then(openFiles);
+  else if (e.dataTransfer?.files?.length) openFiles(e.dataTransfer.files);
 });
+// Dropped folders: collect the image files inside, including subfolders.
+async function filesFromEntries(entries) {
+  const out = [];
+  for (const en of entries) {
+    if (en.isFile) out.push(await new Promise((res, rej) => en.file(res, rej)).catch(() => null));
+    else if (en.isDirectory) {
+      const rd = en.createReader(); let batch;
+      do { batch = await new Promise((res) => rd.readEntries(res, () => res([]))); out.push(...await filesFromEntries(batch)); } while (batch.length);
+    }
+  }
+  return out.filter((f) => f && !f.name.startsWith('.'));
+}
 
 // ---------------- save / load / export ----------------
 async function saveBlob(blob, name) {
