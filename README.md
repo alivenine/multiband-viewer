@@ -15,10 +15,27 @@ One codebase ships three ways:
 Electron was not used: Tauri relies on the webview the OS already has, so the app is
 about 30× smaller and uses much less RAM.
 
+## What's new in 1.0.0
+- **Quick guide** on the first page: open, align, mark up, export. Press `?` to show it again.
+- **Drop a whole folder.** If a band is saved in several formats (`IR.tif` and `IR.jpg`), only one opens.
+- **Any orientation.** Bands shot in portrait, landscape or upside down are turned automatically when you align.
+- **Better auto layout:** 4 bands now show as 2 × 2, not 3 × 2 with empty panels.
+- **Tidier toolbar:** Export, Save and Open project are in the **File** menu; RGB values, presentation mode,
+  appearance and the guide are in the **View** menu. Tools show icons only in narrow windows.
+- **Appearance:** System (follows your computer), Light or Dark.
+- **Accessibility:** larger click targets, 12 px minimum text, text that scales with your browser's text size,
+  screen-reader labels on icon buttons, and readable warning colours in light and dark mode.
+
+## Quick start
+1. **Open:** drag image files or a folder onto the window, or click **Open images**.
+2. **Align:** click **Auto-align all**. Check the result with **Compare** (`C`).
+3. **Mark up:** pick Point, Text, Arrow, Box, Circle or Pen and click or drag on any image.
+4. **Export and save:** **File → Export PNG** for a picture, **File → Save project** to keep your work.
+
 **Privacy:** everything runs on your computer, and no image data is uploaded. The web version is
 still static files, so hosting it doesn't send images anywhere. Production builds also carry a
 Content-Security-Policy that stops the page from connecting anywhere except its own files, so the
-browser itself would block an upload. The app shows this in a **🔒 Privacy** note in the sidebar.
+browser itself would block an upload. The app explains this under **Privacy** at the bottom of the sidebar.
 
 ## Download
 - **Web:** open https://multiview.alivenine.fyi, nothing to install. Or host your own copy for free (see
@@ -49,24 +66,25 @@ re-opening it takes under 1 s.
 Each image is aligned to the **reference** image. The visible image goes in panel 1 and becomes the reference.
 It's found by file name: `visible`, `vis`, `white`, `white light`, `D65`, `halogen`, `RGB` or `color`. Names that also
 contain `IR`, `UV`, `UVF`, `IRR`, `IRFC`, `fluo`, `x-ray`, `raking` or `transmitted` are skipped. If there's no visible
-image, the first image opened is the reference. You can always change it with **Set reference**.
+image, the first image opened is the reference. You can always change it with **More… → Set reference** on an image card.
 - Opening images doesn't align them, so they open quickly. Until you align them, each one is placed by scaling it
-  to fit the reference. Click the blue **Auto-align all** button (next to IMAGES) when you need exact alignment.
+  to fit the reference. Click the blue **Auto-align all** button (under Images) when you need exact alignment.
 - **Auto:** builds gradient images (which work across IR / UV / visible), searches scale and shift at coarse
   resolution, then refines rotation, scale and shift with ECC. On test data, the error was below 0.3 px
   at full resolution.
-- **Manual:** click a feature in the reference, then the same feature in the other image. Do this for 2 or
+- **Manual** (**More… → Manual align**): click a feature in the reference, then the same feature in the other image. Do this for 2 or
   more pairs, as far apart as possible, then click **Apply**.
 - **Orientation:** bands shot in portrait, landscape or upside down are turned automatically: alignment
   tests all four quarter turns and keeps the best match. The status shows the turn (for example "turned 90° left").
   **More… → Rotate 90°** turns a band by hand if needed.
 - **Precise align** (per image under **More…**, or **Precise align all** next to Auto-align all): slower, for difficult bands.
   - It always runs the quick method first. If that result is confident, Precise only fine-tunes it.
-  - Otherwise it searches rotation ±8°, scale ±15% and shift, then matches image content with
+  - Otherwise it searches rotation ±8° around the detected orientation, scale ±15% and shift, then matches image content with
     mutual information, a method that works even when the bands look completely different.
   - This fixed IR transmission (`P1 IRT`), where Auto settled on a wrong 5.7° rotation.
-- **↶ Undo align** restores the previous alignment for that image, as many steps back as you need.
-  If an alignment fails or lands far from the default fit (more than 10° rotation, more than 30% scale,
+- **More… → ↶ Undo align** restores the previous alignment for that image, as many steps back as you need.
+  **↶ Revert** (under Images) undoes the last alignment of every image.
+  If an alignment fails or lands far from the default fit (more than 10° off a quarter turn, more than 30% scale,
   or the center moved by more than 25%), it's rejected and the image keeps its current placement.
 - **Verified:** every result is then checked by block-matching about a thousand small patches across the image and
   refitting with outliers removed. Regions that move differently, like the stretcher-bar shadow in transmitted light,
@@ -84,8 +102,9 @@ image, the first image opened is the reference. You can always change it with **
   with a known warp. Set `EVAL=x,y,w,h` (overview px) to measure only on the painting.
 
 ## Using it
-- Open images: use the button, or drag and drop files or a whole folder. If a band is saved in
-  several formats (for example `IR.tif` and `IR.jpg`), only one opens: TIFF, then PNG, WebP, JPEG.
+- Open images: use the button, or drag and drop files or a whole folder (subfolders included). If a band is saved in
+  several formats (for example `IR.tif` and `IR.jpg`), only one opens: TIFF, then PNG, WebP, JPEG. A file with the
+  same name as an image already open is skipped too. The sidebar lists what was skipped.
 - **Auto layout** picks the grid that shows every image largest (4 bands give 2 × 2). Or pick a
   layout from the toolbar. Each panel has a dropdown to choose its image.
 - Press **?** for the quick guide. It also shows on the first page.
@@ -98,18 +117,20 @@ image, the first image opened is the reference. You can always change it with **
 - Tools: `V` select/pan, `N` numbered point, `T` text, `A` arrow, `R` box, `E` circle, `P` pen.
   Shift draws a square or circle.
 - `C` cycles Compare (swipe / flicker / difference with the reference).
-- `Del` deletes, `Ctrl/⌘+Z` undoes, `0` fits, `1` shows 1:1, `F` starts presentation mode, `Ctrl/⌘+S` saves the project.
+- `Del` deletes, `Ctrl/⌘+Z` undoes, `0` fits, `1` shows 1:1, `F` starts presentation mode, `Ctrl/⌘+S` saves the project,
+  `?` shows the quick guide, `Esc` closes menus and the guide.
 - Notes for numbered points go in the sidebar. To print them next to the points, tick **show on image**.
 - **File → Export PNG** saves the current layout with markup. **File → Save project** writes a `.mbv.json`
   project file (alignment, markup, layout). If the images are still cached, **File → Open project** reopens them
-  straight away.
+  straight away. Otherwise it asks you to open them again.
 - **View** holds RGB values, presentation mode, appearance (System, Light or Dark) and the quick guide.
-  Otherwise it asks you to open them again.
 - Click a panel with **Select** and the sidebar scrolls to that image's card, outlined in blue, so you can adjust it straight away.
 - **Close all** (below the image list) closes every image. They stay in the local cache, so reopening is instant.
 - **Local cache** shows the 6 most recent files; click **Show all** for the rest. Unfinished imports, from a cancelled or crashed import, are cleaned up automatically.
 - Images import 3 at a time and the rest wait in a queue. This keeps memory use reasonable when you open a dozen large bands at once.
-- Each image has brightness / contrast / invert controls. These change only the display, not the data.
+- Each image card has brightness / contrast / invert controls. These change only the display, not the data.
+  The card shows **Auto-align** and **Close**; **More…** holds Set reference, Precise align, Manual align,
+  Rotate 90°, Undo align and Reset tone.
 
 ## Build the Windows app on a Windows PC
 1. Copy this folder to the PC. You can leave out `node_modules` and `src-tauri/target`.

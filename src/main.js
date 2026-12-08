@@ -1089,6 +1089,13 @@ $('#width').onchange = (e) => { if (selected?.width) { selected.width = +e.targe
 $('#present').onclick = present;
 if (window.__TAURI_INTERNALS__) document.querySelectorAll('.webOnly').forEach((e) => e.remove());
 $('#privacyBtn').onclick = (e) => { e.preventDefault(); $('#privacy').showModal(); };
+$('#appVer').textContent = __APP_VERSION__;
+// Desktop app: open the link in the default browser instead of inside the app window.
+$('#ghLink').onclick = (e) => {
+  if (!window.__TAURI_INTERNALS__) return;
+  e.preventDefault();
+  window.__TAURI_INTERNALS__.invoke('plugin:opener|open_url', { url: e.currentTarget.href }).catch(() => {});
+};
 // Appearance: System (default, follows the OS) / Light / Dark, remembered per device.
 function setTheme(t) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;

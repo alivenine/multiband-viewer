@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import pkg from './package.json' with { type: 'json' };
 
 // Production builds get a Content-Security-Policy that forbids any network connection
 // except loading the app's own files, so images can't be uploaded anywhere.
@@ -7,6 +8,7 @@ const CSP = "default-src 'self'; script-src 'self'; worker-src 'self' blob:; sty
 
 export default defineConfig({
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 600 },
   server: { port: 5173, strictPort: true },
