@@ -15,7 +15,10 @@ One codebase ships three ways:
 Electron was not used: Tauri relies on the webview the OS already has, so the app is
 about 30× smaller and uses much less RAM.
 
-## What's new in 1.0.0
+## What's new in 1.0
+**1.0.1:** the sidebar shows the app version and a link to this GitHub page (in the desktop app it opens your browser).
+
+**1.0.0:**
 - **Quick guide** on the first page: open, align, mark up, export. Press `?` to show it again.
 - **Drop a whole folder.** If a band is saved in several formats (`IR.tif` and `IR.jpg`), only one opens.
 - **Any orientation.** Bands shot in portrait, landscape or upside down are turned automatically when you align.
