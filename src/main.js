@@ -1216,17 +1216,20 @@ function saveProject() {
   saveBlob(new Blob([JSON.stringify(proj, null, 1)], { type: 'application/json' }), (ref?.name.replace(/\.\w+$/, '') || 'project') + '.mbv.json');
 }
 
+// A project file is untrusted and some of these values end up in innerHTML.
+const cleanAnn = (a) => ({ ...a, id: Number(a.id) || 0, n: Number(a.n) || 0, color: /^#[0-9a-f]{3,8}$/i.test(a.color) ? a.color : '#ff0000' });
+const cleanAdj = (a) => a && { b: Number(a.b) || 100, c: Number(a.c) || 100, inv: !!a.inv };
 async function loadProject(file) {
   const proj = JSON.parse(await file.text());
   if (proj.app !== 'multiband-viewer') throw new Error('Not a Multiband Viewer project');
   [...images].forEach(closeImage);
-  refId = null; anns = proj.annotations || []; history.length = 0; selected = null;
+  refId = null; anns = (proj.annotations || []).map(cleanAnn); history.length = 0; selected = null;
   nextId = Math.max(1, ...anns.map((a) => a.id + 1));
   layout = proj.layout || 'auto'; $('#layout').value = layout;
   $('#showNotes').checked = !!proj.showNotes;
   Object.assign(view, proj.view);
   // reference first so its id is the ref
-  const list = [...proj.images].sort((a, b) => (b.ref ? 1 : 0) - (a.ref ? 1 : 0));
+  const list = proj.images.map((e) => ({ ...e, adj: cleanAdj(e.adj) })).sort((a, b) => (b.ref ? 1 : 0) - (a.ref ? 1 : 0));
   pendingProject.entries = list.slice();
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('mbv-cache', { create: true }).catch(() => null);
   for (const e of list) {
